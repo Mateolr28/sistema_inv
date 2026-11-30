@@ -6,6 +6,7 @@ import Existencias from './pages/Existencias'
 import Locales from './pages/Locales'
 import Login from './pages/Login'
 import Productos from './pages/Productos'
+import Vender from './pages/Vender'
 
 export default function App() {
   return (
@@ -15,7 +16,8 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route element={<RutaProtegida />}>
             <Route element={<Layout />}>
-              <Route index element={<Navigate to="/existencias" replace />} />
+              <Route index element={<Navigate to="/vender" replace />} />
+              <Route path="/vender" element={<Vender />} />
               <Route path="/existencias" element={<Existencias />} />
               <Route path="/productos" element={<Productos />} />
               <Route element={<RutaAdmin />}>
@@ -23,7 +25,7 @@ export default function App() {
               </Route>
             </Route>
           </Route>
-          <Route path="*" element={<Navigate to="/existencias" replace />} />
+          <Route path="*" element={<Navigate to="/vender" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

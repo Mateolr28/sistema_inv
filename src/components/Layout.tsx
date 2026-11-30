@@ -6,6 +6,7 @@ export default function Layout() {
   const esAdmin = perfil?.rol === 'admin'
 
   const enlaces = [
+    { to: '/vender', texto: 'Vender' },
     { to: '/existencias', texto: 'Existencias' },
     { to: '/productos', texto: 'Productos' },
     ...(esAdmin ? [{ to: '/locales', texto: 'Locales' }] : []),

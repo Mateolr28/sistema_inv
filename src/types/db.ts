@@ -1,5 +1,7 @@
 // Generado desde Supabase (generate_typescript_types) y recortado a lo que usa la app.
 // Regenerar cuando cambie el esquema.
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
 type Rel = { foreignKeyName: string; columns: string[]; isOneToOne: boolean; referencedRelation: string; referencedColumns: string[] }
 
 export type Database = {
@@ -45,13 +47,13 @@ export type Database = {
         ]
       }
       ventas: {
-        Row: { id: string; numero: number; local_id: string; usuario_id: string; total: number; fecha: string }
+        Row: { id: string; numero: number; local_id: string; usuario_id: string; total: number; fecha: string; idempotencia: string | null; local_nombre: string; local_direccion: string | null }
         Insert: { id?: string; numero: number; local_id: string; usuario_id?: string; total: number; fecha?: string }
         Update: { id?: string; numero?: number; local_id?: string; usuario_id?: string; total?: number; fecha?: string }
         Relationships: Rel[]
       }
       venta_items: {
-        Row: { id: string; venta_id: string; producto_id: string; cantidad: number; precio_unitario: number }
+        Row: { id: string; venta_id: string; linea: number; producto_id: string; cantidad: number; precio_unitario: number; nombre_producto: string; codigo_barras: string }
         Insert: { id?: string; venta_id: string; producto_id: string; cantidad: number; precio_unitario: number }
         Update: { id?: string; venta_id?: string; producto_id?: string; cantidad?: number; precio_unitario?: number }
         Relationships: Rel[]
@@ -62,6 +64,10 @@ export type Database = {
       registrar_entrada: {
         Args: { p_producto: string; p_local: string; p_cantidad: number; p_nota?: string }
         Returns: number
+      }
+      registrar_venta: {
+        Args: { p_local: string; p_items: Json; p_idempotencia: string }
+        Returns: Json
       }
     }
     Enums: { [_ in never]: never }

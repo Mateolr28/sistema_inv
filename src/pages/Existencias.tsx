@@ -1,23 +1,24 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { useAuth } from '../auth/useAuth'
+import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { buttonClass, Campo, Cargando, inputClass, Mensaje, Tarjeta } from '../components/ui'
 import { normalizar } from '../lib/formato'
+import { useLocalActivo } from '../hooks/useLocalActivo'
 import { supabase } from '../lib/supabase'
-import type { Tables } from '../types/db'
-
-type Local = Tables<'locales'>
-type Producto = Tables<'productos'>
 
 export default function Existencias() {
-  const { perfil } = useAuth()
-  const esAdmin = perfil?.rol === 'admin'
-
-  const [locales, setLocales] = useState<Local[]>([])
-  const [productos, setProductos] = useState<Producto[]>([])
-  const [stock, setStock] = useState<{ localId: string; cantidades: Record<string, number> } | null>(null)
-  const [localId, setLocalId] = useState<string>(esAdmin ? '' : (perfil?.local_id ?? ''))
-  const [cargandoBase, setCargandoBase] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const {
+    esAdmin,
+    locales,
+    productos,
+    localId,
+    setLocalId,
+    localActual,
+    sinLocal,
+    cantidades,
+    cargandoBase,
+    cargandoStock,
+    error,
+    recargarStock,
+  } = useLocalActivo()
   const [busqueda, setBusqueda] = useState('')
 
   // formulario de entrada
@@ -28,60 +29,6 @@ export default function Existencias() {
   const [enviando, setEnviando] = useState(false)
   const [errorForm, setErrorForm] = useState<string | null>(null)
   const [exito, setExito] = useState<string | null>(null)
-
-  // Carga de locales y productos
-  useEffect(() => {
-    let cancelado = false
-    Promise.all([
-      supabase.from('locales').select('*').order('nombre'),
-      supabase.from('productos').select('*').order('nombre'),
-    ]).then(([l, p]) => {
-      if (cancelado) return
-      if (l.error) setError(l.error.message)
-      else if (p.error) setError(p.error.message)
-      else {
-        setError(null)
-        setLocales(l.data)
-        setProductos(p.data)
-        if (esAdmin) setLocalId((actual) => actual || l.data[0]?.id || '')
-      }
-      setCargandoBase(false)
-    })
-    return () => {
-      cancelado = true
-    }
-  }, [esAdmin])
-
-  const consultarStock = useCallback(async (local: string) => {
-    const { data, error: err } = await supabase
-      .from('existencias')
-      .select('producto_id, cantidad')
-      .eq('local_id', local)
-    if (err) return { error: err.message }
-    return {
-      error: null,
-      stock: { localId: local, cantidades: Object.fromEntries(data.map((f) => [f.producto_id, f.cantidad])) },
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!localId) return
-    let cancelado = false
-    consultarStock(localId).then((r) => {
-      if (cancelado) return
-      setError(r.error)
-      if (r.stock) setStock(r.stock)
-    })
-    return () => {
-      cancelado = true
-    }
-  }, [localId, consultarStock])
-
-  const cantidades = stock && stock.localId === localId ? stock.cantidades : null
-  const cargandoStock = Boolean(localId) && cantidades === null
-
-  const localActual = locales.find((l) => l.id === localId)
-  const sinLocal = !esAdmin && !perfil?.local_id
 
   const filtrados = useMemo(() => {
     const q = normalizar(busqueda)
@@ -125,9 +72,7 @@ export default function Existencias() {
       return
     }
     const nombreProd = productos.find((p) => p.id === productoId)?.nombre ?? 'producto'
-    const r = await consultarStock(localId)
-    if (r.stock) setStock(r.stock)
-    else setError(r.error)
+    await recargarStock()
     setEnviando(false)
     setExito(`Entrada registrada: ${nombreProd} ahora tiene ${data} unidades`)
     setCantidad('')

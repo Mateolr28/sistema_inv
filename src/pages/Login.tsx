@@ -11,7 +11,7 @@ export default function Login() {
   const [enviando, setEnviando] = useState(false)
 
   if (cargando) return <Cargando />
-  if (session) return <Navigate to="/existencias" replace />
+  if (session) return <Navigate to="/vender" replace />
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
