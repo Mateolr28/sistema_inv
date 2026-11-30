@@ -1,9 +1,12 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
+import { esTactil } from '../lib/dispositivo'
+import IndicadorCelular from './IndicadorCelular'
 
 export default function Layout() {
   const { perfil, session, signOut } = useAuth()
   const esAdmin = perfil?.rol === 'admin'
+  const tactil = esTactil()
 
   const enlaces = [
     { to: '/vender', texto: 'Vender' },
@@ -11,6 +14,7 @@ export default function Layout() {
     { to: '/historial', texto: 'Historial' },
     { to: '/productos', texto: 'Productos' },
     ...(esAdmin ? [{ to: '/locales', texto: 'Locales' }] : []),
+    ...(tactil ? [{ to: '/escaner', texto: 'Modo escáner' }] : []),
   ]
 
   return (
@@ -54,6 +58,7 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
+        {!tactil && <IndicadorCelular />}
       </header>
       <main className="mx-auto max-w-5xl space-y-4 px-4 py-4">
         <Outlet />

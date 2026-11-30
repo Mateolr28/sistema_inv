@@ -26,11 +26,15 @@ interface Props {
   cerrarAlLeer?: boolean
   /** Texto del botón cuando la cámara está cerrada. */
   etiqueta?: string
+  /** Abre la cámara al montarse (por defecto empieza cerrada). */
+  autoIniciar?: boolean
 }
 
-export default function EscanerCamara({ onCodigo, cerrarAlLeer = false, etiqueta = 'Escanear con cámara' }: Props) {
-  const [abierto, setAbierto] = useState(false)
+export default function EscanerCamara({ onCodigo, cerrarAlLeer = false, etiqueta = 'Escanear con cámara', autoIniciar = false }: Props) {
+  const [abierto, setAbierto] = useState(autoIniciar)
   const [error, setError] = useState<string | null>(null)
+  // Cambia para reiniciar la cámara (vuelta a primer plano o pista de video terminada)
+  const [reinicio, setReinicio] = useState(0)
   const videoRef = useRef<HTMLVideoElement>(null)
   // Siempre la última versión de onCodigo, sin reiniciar la cámara en cada render
   const onCodigoRef = useRef(onCodigo)
@@ -67,8 +71,12 @@ export default function EscanerCamara({ onCodigo, cerrarAlLeer = false, etiqueta
         if (cancelado || !resultado) return
         const codigo = resultado.getText().trim()
         const ahora = Date.now()
-        if (!codigo || (codigo === ultimo.codigo && ahora - ultimo.t < ESPERA_REPETIDO_MS)) return
+        if (!codigo) return
+        // Ventana deslizante: mientras el mismo código siga en cuadro no se repite;
+        // solo se acepta de nuevo tras 1.5 s fuera de cuadro.
+        const previo = ultimo
         ultimo = { codigo, t: ahora }
+        if (codigo === previo.codigo && ahora - previo.t < ESPERA_REPETIDO_MS) return
         navigator.vibrate?.(80)
         if (cerrarAlLeerRef.current) {
           cancelado = true
@@ -77,8 +85,15 @@ export default function EscanerCamara({ onCodigo, cerrarAlLeer = false, etiqueta
         onCodigoRef.current(codigo)
       })
       .then((controls) => {
-        if (cancelado) controls.stop()
-        else detener = () => controls.stop()
+        if (cancelado) {
+          controls.stop()
+          return
+        }
+        detener = () => controls.stop()
+        const stream = video.srcObject
+        if (stream instanceof MediaStream) {
+          stream.getTracks().forEach((t) => t.addEventListener('ended', () => !cancelado && setReinicio((r) => r + 1)))
+        }
       })
       .catch((err: unknown) => {
         if (cancelado) return
@@ -89,6 +104,42 @@ export default function EscanerCamara({ onCodigo, cerrarAlLeer = false, etiqueta
     return () => {
       cancelado = true
       detener?.()
+    }
+  }, [abierto, reinicio])
+
+  // Al volver a primer plano el navegador suele haber cortado la cámara: se reinicia
+  useEffect(() => {
+    if (!abierto) return
+    const alVisible = () => {
+      if (document.visibilityState === 'visible') setReinicio((r) => r + 1)
+    }
+    document.addEventListener('visibilitychange', alVisible)
+    return () => document.removeEventListener('visibilitychange', alVisible)
+  }, [abierto])
+
+  // Mantiene la pantalla encendida mientras se escanea
+  useEffect(() => {
+    if (!abierto || !navigator.wakeLock) return
+    let cancelado = false
+    let candado: WakeLockSentinel | null = null
+    const pedir = () => {
+      navigator.wakeLock
+        .request('screen')
+        .then((c) => {
+          if (cancelado) void c.release()
+          else candado = c
+        })
+        .catch(() => undefined)
+    }
+    const alVisible = () => {
+      if (document.visibilityState === 'visible') pedir()
+    }
+    pedir()
+    document.addEventListener('visibilitychange', alVisible)
+    return () => {
+      cancelado = true
+      document.removeEventListener('visibilitychange', alVisible)
+      void candado?.release().catch(() => undefined)
     }
   }, [abierto])
 

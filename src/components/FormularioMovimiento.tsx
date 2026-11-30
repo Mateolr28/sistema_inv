@@ -1,6 +1,7 @@
 import { lazy, Suspense, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
+import { useCodigoRemoto } from '../hooks/useCodigoRemoto'
 import { normalizarCodigo } from '../lib/codigo'
 import { supabase } from '../lib/supabase'
 import type { Tables } from '../types/db'
@@ -49,10 +50,10 @@ export default function FormularioMovimiento({ productos, localId, cantidades, r
     setExito(null)
   }
 
-  function seleccionarCodigo(texto: string) {
+  function seleccionarCodigo(texto: string): { ok: boolean; mensaje: string } {
     setErrorForm(null)
     const c = normalizarCodigo(texto)
-    if (!c) return
+    if (!c) return { ok: false, mensaje: 'Código vacío' }
     // Siempre se limpia el campo: si no, la siguiente lectura del lector USB se concatena.
     setCodigo('')
     const p = productos.find((x) => x.codigo_barras === c)
@@ -60,10 +61,14 @@ export default function FormularioMovimiento({ productos, localId, cantidades, r
       setDesconocido(null)
       setProductoId(p.id)
       cantidadRef.current?.focus()
-    } else {
-      setDesconocido(c)
+      return { ok: true, mensaje: `Seleccionado: ${p.nombre}` }
     }
+    setDesconocido(c)
+    return { ok: false, mensaje: `No hay ningún producto con el código ${c}` }
   }
+
+  // Código enviado desde el celular: misma función que el Enter local
+  useCodigoRemoto(seleccionarCodigo)
 
   function buscarPorCodigo(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key !== 'Enter') return

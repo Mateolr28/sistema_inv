@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import BotonFactura from '../components/BotonFactura'
 import { buttonClass, Campo, Cargando, inputClass, Mensaje, Tarjeta } from '../components/ui'
 import { useLocalActivo } from '../hooks/useLocalActivo'
+import { useCodigoRemoto } from '../hooks/useCodigoRemoto'
+import { esTactil } from '../lib/dispositivo'
 import { normalizarCodigo } from '../lib/codigo'
 import { formatoMoneda } from '../lib/formato'
 import { supabase } from '../lib/supabase'
@@ -11,10 +13,6 @@ import { supabase } from '../lib/supabase'
 const EscanerCamara = lazy(() => import('../components/EscanerCamara'))
 
 type Linea = { productoId: string; cantidad: number }
-
-function esTactil(): boolean {
-  return window.matchMedia('(pointer: coarse)').matches
-}
 
 export default function Vender() {
   const {
@@ -60,9 +58,9 @@ export default function Vender() {
     if (inputVisible && !esTactil()) inputRef.current?.focus()
   }, [inputVisible])
 
-  function agregarPorCodigo(texto: string) {
+  function agregarPorCodigo(texto: string): { ok: boolean; mensaje: string } {
     const c = normalizarCodigo(texto)
-    if (!c) return
+    if (!c) return { ok: false, mensaje: 'Código vacío' }
     setErrorCodigo(null)
     setCodigoDesconocido(null)
     setErrorVenta(null)
@@ -72,14 +70,24 @@ export default function Vender() {
     if (!p) {
       setErrorCodigo(`No hay ningún producto con el código ${c}`)
       setCodigoDesconocido(c)
-      return
+      return { ok: false, mensaje: `No hay ningún producto con el código ${c}` }
     }
     setCarrito((actual) =>
       actual.some((l) => l.productoId === p.id)
         ? actual.map((l) => (l.productoId === p.id ? { ...l, cantidad: l.cantidad + 1 } : l))
         : [...actual, { productoId: p.id, cantidad: 1 }],
     )
+    return { ok: true, mensaje: `${p.nombre} agregada al carrito` }
   }
+
+  // Código enviado desde el celular: pasa por la misma función que el Enter local
+  useCodigoRemoto((c) => {
+    if (cargandoBase) return { ok: false, mensaje: 'Cargando datos, vuelve a escanear' }
+    if (sinLocal) return { ok: false, mensaje: 'Tu usuario no tiene un local asignado' }
+    const r = agregarPorCodigo(c)
+    enfocar()
+    return r
+  })
 
   function onEnter(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key !== 'Enter') return

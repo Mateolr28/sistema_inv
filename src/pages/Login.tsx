@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
+import { rutaInicial } from '../lib/dispositivo'
 import { useAuth } from '../auth/useAuth'
 import { buttonClass, Campo, Cargando, inputClass, Mensaje, Tarjeta } from '../components/ui'
 
@@ -11,7 +12,7 @@ export default function Login() {
   const [enviando, setEnviando] = useState(false)
 
   if (cargando) return <Cargando />
-  if (session) return <Navigate to="/vender" replace />
+  if (session) return <Navigate to={rutaInicial()} replace />
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()

@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useCodigoRemoto } from '../hooks/useCodigoRemoto'
+import { esTactil } from '../lib/dispositivo'
 import { normalizarCodigo } from '../lib/codigo'
 import { supabase } from '../lib/supabase'
 import type { Tables } from '../types/db'
@@ -12,17 +14,16 @@ interface Props {
   locales: Tables<'locales'>[]
   /** Código con el que se abre el formulario (por ejemplo desde `?codigo=`). */
   codigoInicial?: string
+  /** Los productos aún se están cargando (el código remoto se rechaza hasta tenerlos). */
+  cargando?: boolean
   /** Se llama tras crear el producto, para recargar la lista. */
   onCreado: () => void
 }
 
 const CANTIDAD_MAX = 100000
 
-function esTactil(): boolean {
-  return window.matchMedia('(pointer: coarse)').matches
-}
 
-export default function FormularioProducto({ productos, locales, codigoInicial = '', onCreado }: Props) {
+export default function FormularioProducto({ productos, locales, codigoInicial = '', cargando = false, onCreado }: Props) {
   const [codigo, setCodigo] = useState(normalizarCodigo(codigoInicial))
   const [nombre, setNombre] = useState('')
   const [precio, setPrecio] = useState('')
@@ -54,12 +55,22 @@ export default function FormularioProducto({ productos, locales, codigoInicial =
     if (codigoInicial) setCodigo(normalizarCodigo(codigoInicial))
   }
 
-  function alLeerCodigo(leido: string) {
-    setCodigo(normalizarCodigo(leido))
+  function alLeerCodigo(leido: string): { ok: boolean; mensaje: string } {
+    const limpio = normalizarCodigo(leido)
+    setCodigo(limpio)
     setErrorForm(null)
     setExito(null)
     nombreRef.current?.focus()
+    const ya = productos.find((p) => p.codigo_barras === limpio)
+    return ya
+      ? { ok: false, mensaje: `Ya existe un producto con el código ${limpio}: ${ya.nombre}` }
+      : { ok: true, mensaje: `Código ${limpio} cargado en el formulario` }
   }
+
+  // Código enviado desde el celular: misma función que la cámara local
+  useCodigoRemoto((c) =>
+    cargando ? { ok: false, mensaje: 'Cargando datos, vuelve a escanear' } : alLeerCodigo(c),
+  )
 
   function onKeyDownCodigo(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key !== 'Enter') return

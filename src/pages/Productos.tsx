@@ -68,6 +68,7 @@ export default function Productos() {
             productos={productos}
             locales={locales}
             codigoInicial={codigoUrl}
+            cargando={cargando}
             onCreado={() => setRecarga((r) => r + 1)}
           />
         </div>
