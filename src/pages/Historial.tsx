@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import BotonFactura from '../components/BotonFactura'
 import { buttonClass, Campo, Cargando, inputClass, Mensaje, Tarjeta } from '../components/ui'
 import { useLocalActivo } from '../hooks/useLocalActivo'
 import { supabase } from '../lib/supabase'
@@ -95,7 +96,7 @@ export default function Historial() {
       if (!prev || prev.clave !== claveInicio) return prev
       return error
         ? { ...prev, error: error.message }
-        : { ...prev, error: null, filas: [...prev.filas, ...data], hayMas: data.length >= PAGINA }
+        : { ...prev, error: null, filas: [...prev.filas, ...data.filter((f) => !prev.filas.some((x) => x.id === f.id))], hayMas: data.length >= PAGINA }
     })
   }
 
@@ -103,6 +104,15 @@ export default function Historial() {
 
   const cargando = estado === null || estado.clave !== clave
   const verLocal = esAdmin && !filtroLocal
+  // Una venta con varias líneas genera varios movimientos: el botón va solo en el primero de cada venta_id.
+  const primeraFilaVenta = new Set<string>()
+  const vistas = new Set<string>()
+  for (const m of estado?.filas ?? []) {
+    if (m.tipo === 'venta' && m.venta_id && !vistas.has(m.venta_id)) {
+      vistas.add(m.venta_id)
+      primeraFilaVenta.add(m.id)
+    }
+  }
 
   return (
     <>
@@ -187,6 +197,11 @@ export default function Historial() {
                         {m.tipo === 'venta' && m.venta_numero !== null && ` · Venta #${m.venta_numero}`}
                       </p>
                       {m.nota && <p className="mt-1 text-sm text-slate-700">{m.nota}</p>}
+                      {m.venta_id && primeraFilaVenta.has(m.id) && (
+                        <div className="mt-2">
+                          <BotonFactura ventaId={m.venta_id} texto="Factura PDF" compacto />
+                        </div>
+                      )}
                     </li>
                   )
                 })}
@@ -227,6 +242,11 @@ export default function Historial() {
                           <td className="px-3 py-2 text-slate-700">
                             {m.tipo === 'venta' && m.venta_numero !== null && <div>Venta #{m.venta_numero}</div>}
                             {m.nota}
+                            {m.venta_id && primeraFilaVenta.has(m.id) && (
+                              <div className="mt-1">
+                                <BotonFactura ventaId={m.venta_id} texto="Factura PDF" compacto />
+                              </div>
+                            )}
                           </td>
                         </tr>
                       )

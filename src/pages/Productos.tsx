@@ -58,14 +58,23 @@ export default function Productos() {
     const p = Number(precio)
     if (!n) return setErrorForm('El nombre es obligatorio')
     if (!c) return setErrorForm('El código de barras es obligatorio')
+    if (n.length > 120) return setErrorForm('El nombre no puede superar los 120 caracteres')
+    if (c.length > 64) return setErrorForm('El código de barras no puede superar los 64 caracteres')
     if (precio.trim() === '' || !Number.isFinite(p) || p < 0) {
       return setErrorForm('El precio debe ser un número mayor o igual a 0')
     }
+    if (!Number.isInteger(p)) return setErrorForm('El precio debe ser en pesos enteros, sin centavos')
     setGuardando(true)
     const { error } = await supabase.from('productos').insert({ nombre: n, codigo_barras: c, precio: p })
     setGuardando(false)
     if (error) {
-      setErrorForm(error.code === '23505' ? 'Ya existe un producto con ese código de barras' : error.message)
+      setErrorForm(
+        error.code === '23505'
+          ? 'Ya existe un producto con ese código de barras'
+          : error.code === '23514'
+            ? 'Algún dato supera los límites permitidos'
+            : error.message,
+      )
       return
     }
     setNombre('')
@@ -83,13 +92,14 @@ export default function Productos() {
         <Tarjeta titulo="Nuevo producto">
           <form onSubmit={onSubmit} className="space-y-3">
             <Campo etiqueta="Nombre *">
-              <input value={nombre} onChange={(e) => setNombre(e.target.value)} className={inputClass} />
+              <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={120} className={inputClass} />
             </Campo>
             <Campo etiqueta="Código de barras *">
               <input
                 value={codigo}
                 onChange={(e) => setCodigo(e.target.value)}
                 inputMode="numeric"
+                maxLength={64}
                 className={inputClass}
               />
             </Campo>
@@ -97,8 +107,8 @@ export default function Productos() {
               <input
                 type="number"
                 min={0}
-                step="any"
-                inputMode="decimal"
+                step="1"
+                inputMode="numeric"
                 value={precio}
                 onChange={(e) => setPrecio(e.target.value)}
                 className={inputClass}

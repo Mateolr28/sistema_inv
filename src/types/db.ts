@@ -2,8 +2,6 @@
 // Regenerar cuando cambie el esquema.
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
-type Rel = { foreignKeyName: string; columns: string[]; isOneToOne: boolean; referencedRelation: string; referencedColumns: string[] }
-
 export type Database = {
   __InternalSupabase: { PostgrestVersion: '17.1' }
   public: {
@@ -50,13 +48,18 @@ export type Database = {
         Row: { id: string; numero: number; local_id: string; usuario_id: string; total: number; fecha: string; idempotencia: string | null; local_nombre: string; local_direccion: string | null }
         Insert: { id?: string; numero: number; local_id: string; usuario_id?: string; total: number; fecha?: string }
         Update: { id?: string; numero?: number; local_id?: string; usuario_id?: string; total?: number; fecha?: string }
-        Relationships: Rel[]
+        Relationships: [
+          { foreignKeyName: 'ventas_local_id_fkey'; columns: ['local_id']; isOneToOne: false; referencedRelation: 'locales'; referencedColumns: ['id'] },
+        ]
       }
       venta_items: {
         Row: { id: string; venta_id: string; linea: number; producto_id: string; cantidad: number; precio_unitario: number; nombre_producto: string; codigo_barras: string }
         Insert: { id?: string; venta_id: string; producto_id: string; cantidad: number; precio_unitario: number }
         Update: { id?: string; venta_id?: string; producto_id?: string; cantidad?: number; precio_unitario?: number }
-        Relationships: Rel[]
+        Relationships: [
+          { foreignKeyName: 'venta_items_venta_id_fkey'; columns: ['venta_id']; isOneToOne: false; referencedRelation: 'ventas'; referencedColumns: ['id'] },
+          { foreignKeyName: 'venta_items_producto_id_fkey'; columns: ['producto_id']; isOneToOne: false; referencedRelation: 'productos'; referencedColumns: ['id'] },
+        ]
       }
     }
     Views: { [_ in never]: never }

@@ -44,13 +44,22 @@ export default function Locales() {
       setErrorForm('El nombre es obligatorio')
       return
     }
+    const d = direccion.trim()
+    if (n.length > 120) {
+      setErrorForm('El nombre no puede superar los 120 caracteres')
+      return
+    }
+    if (d.length > 200) {
+      setErrorForm('La dirección no puede superar los 200 caracteres')
+      return
+    }
     setGuardando(true)
     const { error } = await supabase
       .from('locales')
-      .insert({ nombre: n, direccion: direccion.trim() || null })
+      .insert({ nombre: n, direccion: d || null })
     setGuardando(false)
     if (error) {
-      setErrorForm(error.message)
+      setErrorForm(error.code === '23514' ? 'Algún dato supera los límites permitidos' : error.message)
       return
     }
     setNombre('')
@@ -66,10 +75,10 @@ export default function Locales() {
       <Tarjeta titulo="Nuevo local">
         <form onSubmit={onSubmit} className="space-y-3">
           <Campo etiqueta="Nombre *">
-            <input value={nombre} onChange={(e) => setNombre(e.target.value)} className={inputClass} />
+            <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={120} className={inputClass} />
           </Campo>
           <Campo etiqueta="Dirección (opcional)">
-            <input value={direccion} onChange={(e) => setDireccion(e.target.value)} className={inputClass} />
+            <input value={direccion} onChange={(e) => setDireccion(e.target.value)} maxLength={200} className={inputClass} />
           </Campo>
           {errorForm && <Mensaje tipo="error">{errorForm}</Mensaje>}
           {exito && <Mensaje tipo="exito">{exito}</Mensaje>}

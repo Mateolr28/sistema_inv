@@ -39,13 +39,13 @@ export default function Layout() {
             </button>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-2">
+        <nav aria-label="Principal" className="mx-auto grid max-w-5xl grid-cols-3 gap-1 px-4 pb-2 sm:flex">
           {enlaces.map((e) => (
             <NavLink
               key={e.to}
               to={e.to}
               className={({ isActive }) =>
-                `whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium ${
+                `flex min-h-11 items-center justify-center rounded-lg px-1 text-sm sm:px-3 font-medium ${
                   isActive ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
                 }`
               }

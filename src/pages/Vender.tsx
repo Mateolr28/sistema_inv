@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import BotonFactura from '../components/BotonFactura'
 import { buttonClass, Campo, Cargando, inputClass, Mensaje, Tarjeta } from '../components/ui'
 import { useLocalActivo } from '../hooks/useLocalActivo'
 import { formatoMoneda } from '../lib/formato'
@@ -34,6 +35,7 @@ export default function Vender() {
   const [errorCodigo, setErrorCodigo] = useState<string | null>(null)
   const [errorVenta, setErrorVenta] = useState<string | null>(null)
   const [exito, setExito] = useState<string | null>(null)
+  const [ventaFacturaId, setVentaFacturaId] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -61,6 +63,7 @@ export default function Vender() {
     setErrorCodigo(null)
     setErrorVenta(null)
     setExito(null)
+    setVentaFacturaId(null)
     const p = productos.find((x) => x.codigo_barras === c)
     if (!p) {
       setErrorCodigo(`No hay ningún producto con el código ${c}`)
@@ -104,6 +107,7 @@ export default function Vender() {
     setErrorCodigo(null)
     setErrorVenta(null)
     setExito(null)
+    setVentaFacturaId(null)
   }
 
   const lineas = carrito.flatMap((l) => {
@@ -121,6 +125,7 @@ export default function Vender() {
     setErrorVenta(null)
     setErrorCodigo(null)
     setExito(null)
+    setVentaFacturaId(null)
     const { data, error: err } = await supabase.rpc('registrar_venta', {
       p_local: localId,
       p_items: lineas.map((l) => ({ producto_id: l.productoId, cantidad: l.cantidad })),
@@ -133,6 +138,7 @@ export default function Vender() {
     }
     const r = data as { venta_id: string; numero: number; total: number } | null
     setExito(`Venta #${r?.numero ?? '?'} registrada · Total ${formatoMoneda(r?.total ?? 0)}`)
+    setVentaFacturaId(r?.venta_id ?? null)
     setCarrito([])
     await recargarStock()
     setProcesando(false)
@@ -197,6 +203,11 @@ export default function Vender() {
             {exito && (
               <div className="mb-3">
                 <Mensaje tipo="exito">{exito}</Mensaje>
+                {ventaFacturaId && (
+                  <div className="mt-2">
+                    <BotonFactura key={ventaFacturaId} ventaId={ventaFacturaId} texto="Descargar factura de prueba (PDF)" />
+                  </div>
+                )}
               </div>
             )}
             {cargandoStock && <Cargando texto="Cargando existencias..." />}
