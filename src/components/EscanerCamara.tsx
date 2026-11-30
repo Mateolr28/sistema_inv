@@ -4,6 +4,15 @@ import { Mensaje } from './ui'
 
 const ESPERA_REPETIDO_MS = 1500
 
+// Se pide Full HD como "ideal" (no obligatorio): las cámaras que no lo soportan usan su
+// mejor resolución cercana en vez de fallar. Más píxeles ayudan a leer códigos pequeños,
+// sobre todo con cámaras web USB de foco fijo.
+const RESTRICCIONES_VIDEO: MediaTrackConstraints = {
+  facingMode: { ideal: 'environment' },
+  width: { ideal: 1920 },
+  height: { ideal: 1080 },
+}
+
 function mensajeError(err: unknown): string {
   const nombre = err instanceof Error ? err.name : ''
   if (nombre === 'NotAllowedError' || nombre === 'SecurityError') return 'Permiso de cámara denegado'
@@ -54,7 +63,7 @@ export default function EscanerCamara({ onCodigo, cerrarAlLeer = false, etiqueta
 
     const lector = new BrowserMultiFormatReader()
     lector
-      .decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } } }, video, (resultado) => {
+      .decodeFromConstraints({ video: RESTRICCIONES_VIDEO }, video, (resultado) => {
         if (cancelado || !resultado) return
         const codigo = resultado.getText().trim()
         const ahora = Date.now()
