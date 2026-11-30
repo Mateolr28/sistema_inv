@@ -1,8 +1,8 @@
-import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { buttonClass, Campo, Cargando, inputClass, Mensaje, Tarjeta } from '../components/ui'
+import { useMemo, useState } from 'react'
+import FormularioMovimiento from '../components/FormularioMovimiento'
+import { Campo, Cargando, inputClass, Mensaje, Tarjeta } from '../components/ui'
 import { normalizar } from '../lib/formato'
 import { useLocalActivo } from '../hooks/useLocalActivo'
-import { supabase } from '../lib/supabase'
 
 export default function Existencias() {
   const {
@@ -21,64 +21,11 @@ export default function Existencias() {
   } = useLocalActivo()
   const [busqueda, setBusqueda] = useState('')
 
-  // formulario de entrada
-  const [productoId, setProductoId] = useState('')
-  const [codigo, setCodigo] = useState('')
-  const [cantidad, setCantidad] = useState('')
-  const [nota, setNota] = useState('')
-  const [enviando, setEnviando] = useState(false)
-  const [errorForm, setErrorForm] = useState<string | null>(null)
-  const [exito, setExito] = useState<string | null>(null)
-
   const filtrados = useMemo(() => {
     const q = normalizar(busqueda)
     if (!q) return productos
     return productos.filter((p) => normalizar(p.nombre).includes(q) || p.codigo_barras.toLowerCase().includes(q))
   }, [productos, busqueda])
-
-  function buscarPorCodigo(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key !== 'Enter') return
-    e.preventDefault()
-    setErrorForm(null)
-    const c = codigo.trim()
-    if (!c) return
-    const p = productos.find((x) => x.codigo_barras === c)
-    if (p) {
-      setProductoId(p.id)
-      setCodigo('')
-    } else {
-      setErrorForm(`No hay un producto con el código ${c}`)
-    }
-  }
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    setErrorForm(null)
-    setExito(null)
-    if (!localId) return setErrorForm('Selecciona un local')
-    if (!productoId) return setErrorForm('Selecciona un producto')
-    const n = Number(cantidad)
-    if (!Number.isInteger(n) || n <= 0) return setErrorForm('La cantidad debe ser un entero mayor que cero')
-    setEnviando(true)
-    const { data, error: err } = await supabase.rpc('registrar_entrada', {
-      p_producto: productoId,
-      p_local: localId,
-      p_cantidad: n,
-      p_nota: nota.trim() || undefined,
-    })
-    if (err) {
-      setEnviando(false)
-      setErrorForm(err.message)
-      return
-    }
-    const nombreProd = productos.find((p) => p.id === productoId)?.nombre ?? 'producto'
-    await recargarStock()
-    setEnviando(false)
-    setExito(`Entrada registrada: ${nombreProd} ahora tiene ${data} unidades`)
-    setCantidad('')
-    setNota('')
-    setProductoId('')
-  }
 
   if (cargandoBase) return <Cargando />
 
@@ -91,7 +38,7 @@ export default function Existencias() {
       {sinLocal ? (
         <Mensaje tipo="info">
           Tu usuario no tiene un local asignado. Pide a un administrador que te asigne uno para ver
-          existencias y registrar entradas.
+          existencias y registrar movimientos.
         </Mensaje>
       ) : (
         <>
@@ -114,49 +61,13 @@ export default function Existencias() {
             )}
           </Tarjeta>
 
-          <Tarjeta titulo="Registrar entrada">
-            <form onSubmit={onSubmit} className="space-y-3">
-              <Campo etiqueta="Código de barras (Enter para seleccionar)">
-                <input
-                  value={codigo}
-                  onChange={(e) => setCodigo(e.target.value)}
-                  onKeyDown={buscarPorCodigo}
-                  placeholder="Escanea o escribe el código"
-                  inputMode="numeric"
-                  className={inputClass}
-                />
-              </Campo>
-              <Campo etiqueta="Producto">
-                <select value={productoId} onChange={(e) => setProductoId(e.target.value)} className={inputClass}>
-                  <option value="">Selecciona un producto</option>
-                  {productos.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nombre} ({p.codigo_barras})
-                    </option>
-                  ))}
-                </select>
-              </Campo>
-              <Campo etiqueta="Cantidad">
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  inputMode="numeric"
-                  value={cantidad}
-                  onChange={(e) => setCantidad(e.target.value)}
-                  className={inputClass}
-                />
-              </Campo>
-              <Campo etiqueta="Nota (opcional)">
-                <input value={nota} onChange={(e) => setNota(e.target.value)} className={inputClass} />
-              </Campo>
-              {errorForm && <Mensaje tipo="error">{errorForm}</Mensaje>}
-              {exito && <Mensaje tipo="exito">{exito}</Mensaje>}
-              <button type="submit" disabled={enviando || !localId} className={buttonClass}>
-                {enviando ? 'Registrando...' : 'Registrar entrada'}
-              </button>
-            </form>
-          </Tarjeta>
+          <FormularioMovimiento
+            key={localId}
+            productos={productos}
+            localId={localId}
+            cantidades={cantidades}
+            recargarStock={recargarStock}
+          />
 
           <Tarjeta titulo={`Stock${localActual ? ` · ${localActual.nombre}` : ''}`}>
             <input

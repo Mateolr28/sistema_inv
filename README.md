@@ -5,7 +5,7 @@ MVP de inventario multi-local con React + TypeScript + Supabase. **Demo con dato
 ## Estado
 - [x] Fase 1: locales, productos y existencias (entradas de stock, lector USB con código + Enter)
 - [x] Fase 2: venta por escaneo (lector USB y cámara del celular), con numeración consecutiva e idempotencia
-- [ ] Fase 3: historial de movimientos y salidas
+- [x] Fase 3: historial de movimientos (filtros por local, tipo y fechas) y salidas con motivo
 - [ ] Fase 4: factura PDF de prueba ("DOCUMENTO DE PRUEBA, SIN VALIDEZ FISCAL", no es factura electrónica DIAN)
 
 ## Desarrollo

@@ -8,6 +8,7 @@ export default function Layout() {
   const enlaces = [
     { to: '/vender', texto: 'Vender' },
     { to: '/existencias', texto: 'Existencias' },
+    { to: '/historial', texto: 'Historial' },
     { to: '/productos', texto: 'Productos' },
     ...(esAdmin ? [{ to: '/locales', texto: 'Locales' }] : []),
   ]

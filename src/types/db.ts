@@ -65,6 +65,33 @@ export type Database = {
         Args: { p_producto: string; p_local: string; p_cantidad: number; p_nota?: string }
         Returns: number
       }
+      registrar_salida: {
+        Args: { p_producto: string; p_local: string; p_cantidad: number; p_motivo: string }
+        Returns: number
+      }
+      listar_movimientos: {
+        Args: {
+          p_local?: string
+          p_tipo?: string
+          p_desde?: string
+          p_hasta?: string
+          p_limite?: number
+          p_offset?: number
+        }
+        Returns: {
+          id: string
+          fecha: string
+          tipo: string
+          cantidad: number
+          nota: string | null
+          venta_id: string | null
+          venta_numero: number | null
+          producto_nombre: string
+          codigo_barras: string
+          local_nombre: string
+          usuario: string
+        }[]
+      }
       registrar_venta: {
         Args: { p_local: string; p_items: Json; p_idempotencia: string }
         Returns: Json
