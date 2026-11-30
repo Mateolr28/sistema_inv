@@ -9,24 +9,7 @@ insert into public.locales (id, nombre, direccion) values
   ('22222222-2222-2222-2222-222222222222', 'Local Norte', 'Carrera 15 # 100-30 (ficticia)')
 on conflict (id) do nothing;
 
--- Códigos EAN-13 con prefijo 20 (uso interno, no colisionan con productos reales).
-insert into public.productos (nombre, codigo_barras, precio) values
-  ('Labial mate rojo', '2000000000015', 32000),
-  ('Base líquida tono 2', '2000000000022', 58000),
-  ('Máscara de pestañas', '2000000000039', 41000),
-  ('Esmalte nude', '2000000000046', 12000),
-  ('Crema hidratante 50 ml', '2000000000053', 45000),
-  ('Protector solar FPS 50', '2000000000060', 62000),
-  ('Shampoo 400 ml', '2000000000077', 28000),
-  ('Acondicionador 400 ml', '2000000000084', 29000),
-  ('Perfume floral 30 ml', '2000000000091', 120000),
-  ('Delineador negro', '2000000000107', 18000),
-  ('Rubor durazno', '2000000000114', 35000),
-  ('Desmaquillante bifásico', '2000000000121', 39000),
-  ('Sérum vitamina C', '2000000000138', 85000),
-  ('Brocha para base', '2000000000145', 24000),
-  ('Gel antibacterial 60 ml', '2000000000152', 8000)
-on conflict (codigo_barras) do nothing;
+-- Sin productos de ejemplo: se registran desde la app escaneando el código de barras.
 
 -- Usuarios de prueba (el trigger crear_perfil crea su fila en perfiles).
 do $$
@@ -61,21 +44,3 @@ update public.perfiles set rol = 'admin', nombre = 'Admin Demo', local_id = null
   where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 update public.perfiles set rol = 'vendedor', nombre = 'Vendedora Demo', local_id = '11111111-1111-1111-1111-111111111111'
   where id = 'aaaaaaaa-0000-0000-0000-000000000002';
-
--- Stock inicial con su movimiento de entrada (historial consistente).
-do $$
-declare
-  p record;
-  l uuid;
-begin
-  foreach l in array array['11111111-1111-1111-1111-111111111111'::uuid, '22222222-2222-2222-2222-222222222222'::uuid]
-  loop
-    for p in select id from public.productos loop
-      if not exists (select 1 from public.existencias where producto_id = p.id and local_id = l) then
-        insert into public.existencias (producto_id, local_id, cantidad) values (p.id, l, 10);
-        insert into public.movimientos (producto_id, local_id, tipo, cantidad, nota, usuario_id)
-        values (p.id, l, 'entrada', 10, 'Stock inicial (seed)', 'aaaaaaaa-0000-0000-0000-000000000001');
-      end if;
-    end loop;
-  end loop;
-end $$;

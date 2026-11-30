@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
-import { buttonClass, Campo, Cargando, inputClass, Mensaje, Tarjeta } from '../components/ui'
+import FormularioProducto from '../components/FormularioProducto'
+import { buttonClass, Cargando, inputClass, Mensaje, Tarjeta } from '../components/ui'
 import { formatoMoneda, normalizar } from '../lib/formato'
 import { supabase } from '../lib/supabase'
 import type { Tables } from '../types/db'
@@ -14,14 +16,21 @@ export default function Productos() {
   const [errorLista, setErrorLista] = useState<string | null>(null)
   const [busqueda, setBusqueda] = useState('')
 
-  const [nombre, setNombre] = useState('')
-  const [codigo, setCodigo] = useState('')
-  const [precio, setPrecio] = useState('')
-  const [guardando, setGuardando] = useState(false)
-  const [errorForm, setErrorForm] = useState<string | null>(null)
-  const [exito, setExito] = useState<string | null>(null)
-
+  const [locales, setLocales] = useState<Tables<'locales'>[]>([])
   const [recarga, setRecarga] = useState(0)
+  const [params] = useSearchParams()
+  const codigoUrl = params.get('codigo')?.trim() ?? ''
+
+  useEffect(() => {
+    if (!esAdmin) return
+    supabase
+      .from('locales')
+      .select('*')
+      .order('nombre')
+      .then(({ data }) => {
+        if (data) setLocales(data)
+      })
+  }, [esAdmin])
 
   useEffect(() => {
     let cancelado = false
@@ -49,78 +58,19 @@ export default function Productos() {
     return productos.filter((p) => normalizar(p.nombre).includes(q) || p.codigo_barras.toLowerCase().includes(q))
   }, [productos, busqueda])
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    setErrorForm(null)
-    setExito(null)
-    const n = nombre.trim()
-    const c = codigo.trim()
-    const p = Number(precio)
-    if (!n) return setErrorForm('El nombre es obligatorio')
-    if (!c) return setErrorForm('El código de barras es obligatorio')
-    if (n.length > 120) return setErrorForm('El nombre no puede superar los 120 caracteres')
-    if (c.length > 64) return setErrorForm('El código de barras no puede superar los 64 caracteres')
-    if (precio.trim() === '' || !Number.isFinite(p) || p < 0) {
-      return setErrorForm('El precio debe ser un número mayor o igual a 0')
-    }
-    if (!Number.isInteger(p)) return setErrorForm('El precio debe ser en pesos enteros, sin centavos')
-    setGuardando(true)
-    const { error } = await supabase.from('productos').insert({ nombre: n, codigo_barras: c, precio: p })
-    setGuardando(false)
-    if (error) {
-      setErrorForm(
-        error.code === '23505'
-          ? 'Ya existe un producto con ese código de barras'
-          : error.code === '23514'
-            ? 'Algún dato supera los límites permitidos'
-            : error.message,
-      )
-      return
-    }
-    setNombre('')
-    setCodigo('')
-    setPrecio('')
-    setExito(`Producto "${n}" creado`)
-    setRecarga((r) => r + 1)
-  }
-
   return (
     <>
       <h1 className="text-xl font-bold">Productos</h1>
 
       {esAdmin && (
-        <Tarjeta titulo="Nuevo producto">
-          <form onSubmit={onSubmit} className="space-y-3">
-            <Campo etiqueta="Nombre *">
-              <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={120} className={inputClass} />
-            </Campo>
-            <Campo etiqueta="Código de barras *">
-              <input
-                value={codigo}
-                onChange={(e) => setCodigo(e.target.value)}
-                inputMode="numeric"
-                maxLength={64}
-                className={inputClass}
-              />
-            </Campo>
-            <Campo etiqueta="Precio (COP) *">
-              <input
-                type="number"
-                min={0}
-                step="1"
-                inputMode="numeric"
-                value={precio}
-                onChange={(e) => setPrecio(e.target.value)}
-                className={inputClass}
-              />
-            </Campo>
-            {errorForm && <Mensaje tipo="error">{errorForm}</Mensaje>}
-            {exito && <Mensaje tipo="exito">{exito}</Mensaje>}
-            <button type="submit" disabled={guardando} className={buttonClass}>
-              {guardando ? 'Guardando...' : 'Crear producto'}
-            </button>
-          </form>
-        </Tarjeta>
+        <div id="nuevo-producto">
+          <FormularioProducto
+            productos={productos}
+            locales={locales}
+            codigoInicial={codigoUrl}
+            onCreado={() => setRecarga((r) => r + 1)}
+          />
+        </div>
       )}
 
       <Tarjeta titulo="Catálogo">
@@ -135,6 +85,23 @@ export default function Productos() {
           <Cargando />
         ) : errorLista ? (
           <Mensaje tipo="error">{errorLista}</Mensaje>
+        ) : productos.length === 0 ? (
+          esAdmin ? (
+            <div className="space-y-3">
+              <p className="text-sm text-slate-600">
+                Aún no hay productos. Escanea el código de un producto para registrarlo.
+              </p>
+              <button
+                type="button"
+                onClick={() => document.getElementById('nuevo-producto')?.scrollIntoView({ behavior: 'smooth' })}
+                className={`${buttonClass} min-h-11`}
+              >
+                Ir al formulario
+              </button>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-600">Aún no hay productos registrados.</p>
+          )
         ) : filtrados.length === 0 ? (
           <p className="text-sm text-slate-500">No hay productos que mostrar.</p>
         ) : (

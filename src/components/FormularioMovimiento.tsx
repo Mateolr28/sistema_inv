@@ -1,7 +1,13 @@
-import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../auth/useAuth'
+import { normalizarCodigo } from '../lib/codigo'
 import { supabase } from '../lib/supabase'
 import type { Tables } from '../types/db'
-import { buttonClass, Campo, inputClass, Mensaje, Tarjeta } from './ui'
+import { buttonClass, Campo, Cargando, inputClass, Mensaje, Tarjeta } from './ui'
+
+// La librería de escaneo pesa ~500 kB: se carga solo cuando se muestra el escáner.
+const EscanerCamara = lazy(() => import('./EscanerCamara'))
 
 type Producto = Tables<'productos'>
 type Tipo = 'entrada' | 'salida'
@@ -16,6 +22,10 @@ interface Props {
 }
 
 export default function FormularioMovimiento({ productos, localId, cantidades, recargarStock }: Props) {
+  const { perfil } = useAuth()
+  const esAdmin = perfil?.rol === 'admin'
+  const [desconocido, setDesconocido] = useState<string | null>(null)
+  const cantidadRef = useRef<HTMLInputElement>(null)
   const [tipo, setTipo] = useState<Tipo>('entrada')
   const [productoId, setProductoId] = useState('')
   const [codigo, setCodigo] = useState('')
@@ -34,23 +44,31 @@ export default function FormularioMovimiento({ productos, localId, cantidades, r
 
   function cambiarTipo(t: Tipo) {
     setTipo(t)
+    setDesconocido(null)
     setErrorForm(null)
     setExito(null)
+  }
+
+  function seleccionarCodigo(texto: string) {
+    setErrorForm(null)
+    const c = normalizarCodigo(texto)
+    if (!c) return
+    // Siempre se limpia el campo: si no, la siguiente lectura del lector USB se concatena.
+    setCodigo('')
+    const p = productos.find((x) => x.codigo_barras === c)
+    if (p) {
+      setDesconocido(null)
+      setProductoId(p.id)
+      cantidadRef.current?.focus()
+    } else {
+      setDesconocido(c)
+    }
   }
 
   function buscarPorCodigo(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key !== 'Enter') return
     e.preventDefault()
-    setErrorForm(null)
-    const c = codigo.trim()
-    if (!c) return
-    const p = productos.find((x) => x.codigo_barras === c)
-    if (p) {
-      setProductoId(p.id)
-      setCodigo('')
-    } else {
-      setErrorForm(`No hay un producto con el código ${c}`)
-    }
+    seleccionarCodigo(codigo)
   }
 
   async function onSubmit(e: FormEvent) {
@@ -126,8 +144,31 @@ export default function FormularioMovimiento({ productos, localId, cantidades, r
             className={inputClass}
           />
         </Campo>
+        <Suspense fallback={<Cargando texto="Cargando escáner..." />}>
+          <EscanerCamara onCodigo={seleccionarCodigo} cerrarAlLeer etiqueta="Escanear" />
+        </Suspense>
+        {desconocido && (
+          <Mensaje tipo="error">
+            No hay ningún producto con el código {desconocido}.{' '}
+            {esAdmin ? (
+              <Link
+                to={`/productos?codigo=${encodeURIComponent(desconocido)}`}
+                className="inline-flex min-h-11 items-center font-semibold underline"
+              >
+                Crear producto con este código
+              </Link>
+            ) : (
+              'Pide a un administrador que lo registre'
+            )}
+          </Mensaje>
+        )}
         <Campo etiqueta="Producto">
-          <select value={productoId} onChange={(e) => setProductoId(e.target.value)} className={inputClass}>
+          <select
+            value={productoId}
+            onChange={(e) => {
+              setProductoId(e.target.value)
+              setDesconocido(null)
+            }} className={inputClass}>
             <option value="">Selecciona un producto</option>
             {productos.map((p) => (
               <option key={p.id} value={p.id}>
@@ -143,6 +184,7 @@ export default function FormularioMovimiento({ productos, localId, cantidades, r
         )}
         <Campo etiqueta="Cantidad">
           <input
+            ref={cantidadRef}
             type="number"
             min={1}
             step={1}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import FormularioMovimiento from '../components/FormularioMovimiento'
 import { Campo, Cargando, inputClass, Mensaje, Tarjeta } from '../components/ui'
 import { normalizar } from '../lib/formato'
@@ -61,13 +62,28 @@ export default function Existencias() {
             )}
           </Tarjeta>
 
-          <FormularioMovimiento
-            key={localId}
-            productos={productos}
-            localId={localId}
-            cantidades={cantidades}
-            recargarStock={recargarStock}
-          />
+          {productos.length === 0 ? (
+            <Mensaje tipo="info">
+              {esAdmin ? (
+                <>
+                  Aún no hay productos. Escanea el código de un producto para registrarlo.{' '}
+                  <Link to="/productos" className="inline-flex min-h-11 items-center font-semibold underline">
+                    Ir a Productos
+                  </Link>
+                </>
+              ) : (
+                'Aún no hay productos registrados.'
+              )}
+            </Mensaje>
+          ) : (
+            <FormularioMovimiento
+              key={localId}
+              productos={productos}
+              localId={localId}
+              cantidades={cantidades}
+              recargarStock={recargarStock}
+            />
+          )}
 
           <Tarjeta titulo={`Stock${localActual ? ` · ${localActual.nombre}` : ''}`}>
             <input
@@ -79,6 +95,8 @@ export default function Existencias() {
             />
             {cargandoStock ? (
               <Cargando />
+            ) : productos.length === 0 ? (
+              <p className="text-sm text-slate-500">Sin productos todavía.</p>
             ) : filtrados.length === 0 ? (
               <p className="text-sm text-slate-500">No hay productos que mostrar.</p>
             ) : (

@@ -11,7 +11,15 @@ function mensajeError(err: unknown): string {
   return err instanceof Error && err.message ? `No se pudo iniciar la cámara: ${err.message}` : 'No se pudo iniciar la cámara'
 }
 
-export default function EscanerCamara({ onCodigo }: { onCodigo: (codigo: string) => void }) {
+interface Props {
+  onCodigo: (codigo: string) => void
+  /** Cierra la cámara sola tras la primera lectura (por defecto sigue abierta). */
+  cerrarAlLeer?: boolean
+  /** Texto del botón cuando la cámara está cerrada. */
+  etiqueta?: string
+}
+
+export default function EscanerCamara({ onCodigo, cerrarAlLeer = false, etiqueta = 'Escanear con cámara' }: Props) {
   const [abierto, setAbierto] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -20,6 +28,10 @@ export default function EscanerCamara({ onCodigo }: { onCodigo: (codigo: string)
   useEffect(() => {
     onCodigoRef.current = onCodigo
   }, [onCodigo])
+  const cerrarAlLeerRef = useRef(cerrarAlLeer)
+  useEffect(() => {
+    cerrarAlLeerRef.current = cerrarAlLeer
+  }, [cerrarAlLeer])
 
   useEffect(() => {
     if (!abierto) return
@@ -49,6 +61,10 @@ export default function EscanerCamara({ onCodigo }: { onCodigo: (codigo: string)
         if (!codigo || (codigo === ultimo.codigo && ahora - ultimo.t < ESPERA_REPETIDO_MS)) return
         ultimo = { codigo, t: ahora }
         navigator.vibrate?.(80)
+        if (cerrarAlLeerRef.current) {
+          cancelado = true
+          setAbierto(false)
+        }
         onCodigoRef.current(codigo)
       })
       .then((controls) => {
@@ -77,9 +93,9 @@ export default function EscanerCamara({ onCodigo }: { onCodigo: (codigo: string)
       <button
         type="button"
         onClick={alternar}
-        className="inline-flex w-full items-center justify-center rounded-lg border border-indigo-600 px-4 py-2 text-base font-medium text-indigo-700 hover:bg-indigo-50"
+        className="inline-flex w-full items-center justify-center rounded-lg border border-indigo-600 px-4 py-2 min-h-11 text-base font-medium text-indigo-700 hover:bg-indigo-50"
       >
-        {abierto ? 'Cerrar cámara' : 'Escanear con cámara'}
+        {abierto ? 'Cerrar cámara' : etiqueta}
       </button>
       {error && <Mensaje tipo="error">{error}</Mensaje>}
       {abierto && (

@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Link } from 'react-router-dom'
 import BotonFactura from '../components/BotonFactura'
 import { buttonClass, Campo, Cargando, inputClass, Mensaje, Tarjeta } from '../components/ui'
 import { useLocalActivo } from '../hooks/useLocalActivo'
+import { normalizarCodigo } from '../lib/codigo'
 import { formatoMoneda } from '../lib/formato'
 import { supabase } from '../lib/supabase'
 
@@ -33,6 +35,7 @@ export default function Vender() {
   const [carrito, setCarrito] = useState<Linea[]>([])
   const [codigo, setCodigo] = useState('')
   const [errorCodigo, setErrorCodigo] = useState<string | null>(null)
+  const [codigoDesconocido, setCodigoDesconocido] = useState<string | null>(null)
   const [errorVenta, setErrorVenta] = useState<string | null>(null)
   const [exito, setExito] = useState<string | null>(null)
   const [ventaFacturaId, setVentaFacturaId] = useState<string | null>(null)
@@ -58,15 +61,17 @@ export default function Vender() {
   }, [inputVisible])
 
   function agregarPorCodigo(texto: string) {
-    const c = texto.trim()
+    const c = normalizarCodigo(texto)
     if (!c) return
     setErrorCodigo(null)
+    setCodigoDesconocido(null)
     setErrorVenta(null)
     setExito(null)
     setVentaFacturaId(null)
     const p = productos.find((x) => x.codigo_barras === c)
     if (!p) {
       setErrorCodigo(`No hay ningún producto con el código ${c}`)
+      setCodigoDesconocido(c)
       return
     }
     setCarrito((actual) =>
@@ -159,6 +164,20 @@ export default function Vender() {
         </Mensaje>
       ) : (
         <>
+          {productos.length === 0 && (
+            <Mensaje tipo="info">
+              {esAdmin ? (
+                <>
+                  Aún no hay productos. Escanea el código de un producto para registrarlo.{' '}
+                  <Link to="/productos" className="inline-flex min-h-11 items-center font-semibold underline">
+                    Ir a Productos
+                  </Link>
+                </>
+              ) : (
+                'Aún no hay productos registrados.'
+              )}
+            </Mensaje>
+          )}
           <Tarjeta>
             {esAdmin ? (
               <Campo etiqueta="Local">
@@ -195,7 +214,22 @@ export default function Vender() {
               <Suspense fallback={<Cargando texto="Cargando escáner..." />}>
                 <EscanerCamara onCodigo={agregarPorCodigo} />
               </Suspense>
-              {errorCodigo && <Mensaje tipo="error">{errorCodigo}</Mensaje>}
+              {errorCodigo && (
+                <Mensaje tipo="error">
+                  {errorCodigo}
+                  {esAdmin && codigoDesconocido && (
+                    <>
+                      {' '}
+                      <Link
+                        to={`/productos?codigo=${encodeURIComponent(codigoDesconocido)}`}
+                        className="inline-flex min-h-11 items-center font-semibold underline"
+                      >
+                        Crear producto con este código
+                      </Link>
+                    </>
+                  )}
+                </Mensaje>
+              )}
             </div>
           </Tarjeta>
 

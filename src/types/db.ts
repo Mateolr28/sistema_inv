@@ -68,6 +68,10 @@ export type Database = {
         Args: { p_producto: string; p_local: string; p_cantidad: number; p_nota?: string }
         Returns: number
       }
+      crear_producto: {
+        Args: { p_nombre: string; p_codigo: string; p_precio: number; p_local?: string; p_cantidad?: number }
+        Returns: Json
+      }
       registrar_salida: {
         Args: { p_producto: string; p_local: string; p_cantidad: number; p_motivo: string }
         Returns: number
