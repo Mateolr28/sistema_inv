@@ -1,0 +1,31 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './auth/AuthProvider'
+import Layout from './components/Layout'
+import { RutaAdmin, RutaProtegida } from './components/Rutas'
+import Existencias from './pages/Existencias'
+import Locales from './pages/Locales'
+import Login from './pages/Login'
+import Productos from './pages/Productos'
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route element={<RutaProtegida />}>
+            <Route element={<Layout />}>
+              <Route index element={<Navigate to="/existencias" replace />} />
+              <Route path="/existencias" element={<Existencias />} />
+              <Route path="/productos" element={<Productos />} />
+              <Route element={<RutaAdmin />}>
+                <Route path="/locales" element={<Locales />} />
+              </Route>
+            </Route>
+          </Route>
+          <Route path="*" element={<Navigate to="/existencias" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
+  )
+}
